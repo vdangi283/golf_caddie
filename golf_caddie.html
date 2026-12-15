@@ -115,7 +115,7 @@
   }
   .clubs{
     display:grid;
-    grid-template-columns:1fr auto;
+    grid-template-columns:1fr auto auto;
     row-gap:10px;
     column-gap:14px;
     padding-bottom:16px;
@@ -185,7 +185,7 @@
       <circle id="ball" cx="150" cy="440" r="5" fill="#FFFFFF" stroke="var(--ink)" stroke-width="1.3"/>
     </svg>
   </div>
-  <p class="hint">Par 4 · tee to pin, roughly 385 yards</p>
+  <p class="hint">Par 4 · schematic map · approximate yardage</p>
 
   <div class="panel">
     <div class="stroke-row">
@@ -206,7 +206,7 @@
   </div>
 
   <div class="panel">
-    <div class="clubs" id="clubInputs"></div>
+    <p class="hint">Estimated carry defaults; edit both distances to match your clubs.</p><div class="clubs" id="clubInputs"></div>
   </div>
 
   <div class="btn-row">
@@ -215,7 +215,8 @@
   </div>
 </div>
 
-<script>
+<script type="module">
+import { recommendClub } from './js/caddie.js';
 const PIN = {x:150, y:55};
 const GREEN = {x:150, y:60, r:26};
 const TEE = {x:150, y:440};
@@ -227,13 +228,13 @@ const HAZARDS = [
 ];
 
 let clubs = [
-  {name:'Driver', dist:230},
-  {name:'3-Wood', dist:210},
-  {name:'5-Iron', dist:170},
-  {name:'7-Iron', dist:150},
-  {name:'9-Iron', dist:130},
-  {name:'PW', dist:110},
-  {name:'SW', dist:80}
+  {name:'Driver', carry:207, total:230},
+  {name:'3-Wood', carry:189, total:210},
+  {name:'5-Iron', carry:153, total:170},
+  {name:'7-Iron', carry:135, total:150},
+  {name:'9-Iron', carry:117, total:130},
+  {name:'PW', carry:99, total:110},
+  {name:'SW', carry:72, total:80}
 ];
 
 const PAR = 4;
@@ -270,74 +271,34 @@ function finishHole(finalStrokes){
   drawTarget(PIN, ball);
 }
 
-function pointInPoly(pt, poly){
-  let inside = false;
-  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
-    const xi=poly[i][0], yi=poly[i][1];
-    const xj=poly[j][0], yj=poly[j][1];
-    const hit = ((yi>pt.y)!==(yj>pt.y)) && (pt.x < (xj-xi)*(pt.y-yi)/(yj-yi)+xi);
-    if(hit) inside = !inside;
-  }
-  return inside;
-}
-
 function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
 
 function recommend(){
+  if (holed) return;
   const remaining = dist(ball, PIN);
   const statusEl = document.getElementById('statusLine');
   statusEl.style.display = 'none';
-
-  if(remaining <= GREEN.r){
+  document.getElementById('remainYards').textContent = Math.round(remaining);
+  if (dist(ball, GREEN) <= GREEN.r) {
     document.getElementById('recClub').textContent = 'On the green';
-    document.getElementById('shotYards').textContent = Math.round(remaining);
-    document.getElementById('remainYards').textContent = Math.round(remaining);
+    document.getElementById('shotYards').textContent = Math.round(remaining * 3);
     document.getElementById('shotYards').nextSibling.textContent = ' foot putt (approx.)';
     drawTarget(PIN, ball);
     return;
   }
+  const result = recommendClub({remainingYards: remaining, clubs, from: ball,
+    pin: PIN, hazards: HAZARDS, projectAlongShot: fraction => ({
+      x: ball.x + (PIN.x - ball.x) * fraction,
+      y: ball.y + (PIN.y - ball.y) * fraction
+    })});
+  document.getElementById('recClub').textContent = result.club ? result.club.name : 'No club';
+  document.getElementById('shotYards').textContent = Math.round(dist(ball, result.target));
   document.getElementById('shotYards').nextSibling.textContent = ' yard shot';
-
-  const ux = (PIN.x-ball.x)/remaining, uy = (PIN.y-ball.y)/remaining;
-  const ascending = [...clubs].sort((a,b)=>a.dist-b.dist);
-  const descending = [...clubs].sort((a,b)=>b.dist-a.dist);
-
-  // Prefer the shortest club that still comfortably covers the distance —
-  // avoids recommending driver just because it's long enough.
-  let chosen = null, target = null, laidUp = false;
-  for(const club of ascending){
-    if(club.dist >= remaining - 0.5){
-      chosen = club; target = PIN; break;
-    }
-  }
-
-  if(!chosen){
-    // Nothing reaches the pin from here — take the longest club that lands
-    // clear of hazards.
-    for(const club of descending){
-      const travel = Math.min(club.dist, remaining);
-      const candidate = {x: ball.x+ux*travel, y: ball.y+uy*travel};
-      const blocked = HAZARDS.some(h => pointInPoly(candidate, h.poly));
-      if(!blocked){ chosen = club; target = candidate; break; }
-      laidUp = true;
-    }
-    if(!chosen){
-      chosen = descending[descending.length-1];
-      const travel = Math.min(chosen.dist, remaining);
-      target = {x: ball.x+ux*travel, y: ball.y+uy*travel};
-    }
-  }
-
-  document.getElementById('recClub').textContent = chosen.name;
-  document.getElementById('shotYards').textContent = Math.round(dist(ball,target));
-  document.getElementById('remainYards').textContent = Math.round(remaining);
-
-  if(laidUp && target !== PIN){
-    statusEl.textContent = 'Longer clubs bring a hazard into play — laying up short of it.';
+  if (result.reason) {
+    statusEl.textContent = result.reason;
     statusEl.style.display = 'block';
   }
-
-  drawTarget(target, ball);
+  drawTarget(result.target, ball);
 }
 
 function drawTarget(target, from){
@@ -353,20 +314,23 @@ function drawTarget(target, from){
 
 function renderClubInputs(){
   const container = document.getElementById('clubInputs');
-  container.innerHTML = '';
+  container.innerHTML = '<b>Club</b><b>Carry</b><b>Total</b>';
   clubs.forEach((club, i) => {
     const label = document.createElement('label');
     label.textContent = club.name;
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.value = club.dist;
-    input.min = 20; input.max = 350;
-    input.addEventListener('input', e => {
-      clubs[i].dist = parseFloat(e.target.value) || 0;
-      recommend();
-    });
     container.appendChild(label);
-    container.appendChild(input);
+    for (const field of ['carry', 'total']) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.value = club[field];
+      input.min = 1; input.max = 400;
+      input.setAttribute('aria-label', club.name + ' ' + field + ' yards');
+      input.addEventListener('input', e => {
+        clubs[i][field] = e.target.valueAsNumber;
+        recommend();
+      });
+      container.appendChild(input);
+    }
   });
 }
 
