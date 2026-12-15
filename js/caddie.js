@@ -41,6 +41,16 @@ export function shotCrossesPolygon(from, to, polygon) {
 }
 
 export function recommendClub({remainingYards, clubs, from, pin, hazards, projectAlongShot}) {
+  if (!Number.isFinite(remainingYards) || remainingYards < 0) {
+    return {club: null, target: from, reason: 'Invalid remaining distance.'};
+  }
+  if (remainingYards === 0) {
+    return {club: null, target: pin, reason: 'Already at the target.'};
+  }
+  if (clubs.length === 0) {
+    return {club: null, target: from, reason: 'Add a club before requesting a recommendation.'};
+  }
+
   const ascending = [...clubs].sort((a,b) => a.total - b.total);
   const descending = [...clubs].sort((a,b) => b.total - a.total);
 
