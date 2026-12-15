@@ -51,8 +51,13 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
     return {club: null, target: from, reason: 'Add a club before requesting a recommendation.'};
   }
 
-  const ascending = [...clubs].sort((a,b) => a.total - b.total);
-  const descending = [...clubs].sort((a,b) => b.total - a.total);
+  const validClubs = clubs.filter(c => c && Number.isFinite(c.carry) &&
+    Number.isFinite(c.total) && c.carry > 0 && c.total >= c.carry);
+  if (validClubs.length === 0) {
+    return {club: null, target: from, reason: 'Add a club with valid carry and total distances.'};
+  }
+  const ascending = [...validClubs].sort((a,b) => a.total - b.total);
+  const descending = [...validClubs].sort((a,b) => b.total - a.total);
 
   // If the green is reachable, prefer the shortest club whose carry covers it.
   const greenClub = ascending.find(c => c.carry >= remainingYards - 1);
