@@ -71,7 +71,9 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
     const travel = Math.min(club.total, remainingYards);
     const target = projectAlongShot(travel / remainingYards);
     const risky = hazards.some(h => shotCrossesPolygon(from, target, h.poly));
-    if (!risky) return {club, target, reason: ''};
+    if (!risky) return {club, target, reason: travel < remainingYards &&
+      hazards.some(h => shotCrossesPolygon(from, pin, h.poly))
+      ? 'Lay up short of the hazard.' : ''};
   }
 
   const club = ascending[0];
