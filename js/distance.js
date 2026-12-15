@@ -8,7 +8,8 @@ export function distanceYards(a, b) {
   const dLat = toRad(b.lat - a.lat);
   const dLng = toRad(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h)) * METERS_TO_YARDS;
+  // Floating-point rounding can push h outside [0, 1] near antipodal points.
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h)))) * METERS_TO_YARDS;
 }
 
 export function interpolateGeo(a, b, fraction) {
