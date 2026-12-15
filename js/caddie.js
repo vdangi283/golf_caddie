@@ -46,7 +46,10 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
 
   // If the green is reachable, prefer the shortest club whose carry covers it.
   const greenClub = ascending.find(c => c.carry >= remainingYards - 1);
-  if (greenClub) return {club: greenClub, target: pin, reason: ''};
+  if (greenClub) {
+    const risky = hazards.some(h => shotCrossesPolygon(from, pin, h.poly));
+    if (!risky) return {club: greenClub, target: pin, reason: ''};
+  }
 
   // Otherwise evaluate the whole shot line, not only its landing point.
   for (const club of descending) {
