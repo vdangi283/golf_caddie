@@ -40,6 +40,23 @@ export function shotCrossesPolygon(from, to, polygon) {
   return false;
 }
 
+// A hazard can be flown over only when the estimated landing and roll clear it.
+const CLEARANCE_YARDS = 5;
+
+function shotRisk({from, target, travel, club, hazards, remainingYards, projectAlongShot}) {
+  const landing = projectAlongShot(Math.max(0, Math.min(club.carry, travel) - CLEARANCE_YARDS) / remainingYards);
+  let clearsHazard = false;
+  for (const hazard of hazards) {
+    if (!shotCrossesPolygon(from, target, hazard.poly)) continue;
+    // A starting point in a hazard needs a recovery shot, not a normal carry estimate.
+    if (pointInPolygon(from, hazard.poly) || shotCrossesPolygon(landing, target, hazard.poly)) {
+      return {risky: true, clearsHazard: false};
+    }
+    clearsHazard = true;
+  }
+  return {risky: false, clearsHazard};
+}
+
 export function recommendClub({remainingYards, clubs, from, pin, hazards, projectAlongShot}) {
   if (!Number.isFinite(remainingYards) || remainingYards < 0) {
     return {club: null, target: from, reason: 'Invalid remaining distance.'};
@@ -62,18 +79,20 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
   // If the green is reachable, prefer the shortest club whose carry covers it.
   const greenClub = ascending.find(c => c.carry >= remainingYards - 1);
   if (greenClub) {
-    const risky = hazards.some(h => shotCrossesPolygon(from, pin, h.poly));
-    if (!risky) return {club: greenClub, target: pin, reason: ''};
+    const risk = shotRisk({from, target: pin, travel: remainingYards, club: greenClub, hazards, remainingYards, projectAlongShot});
+    if (!risk.risky) return {club: greenClub, target: pin, reason: risk.clearsHazard
+      ? 'Estimated carry clears the mapped hazard by at least 5 yd.' : ''};
   }
 
-  // Otherwise evaluate the whole shot line, not only its landing point.
+  // Otherwise evaluate the flight and rollout separately for each club.
   for (const club of descending) {
     const travel = Math.min(club.total, remainingYards);
     const target = projectAlongShot(travel / remainingYards);
-    const risky = hazards.some(h => shotCrossesPolygon(from, target, h.poly));
-    if (!risky) return {club, target, reason: travel < remainingYards &&
-      hazards.some(h => shotCrossesPolygon(from, pin, h.poly))
-      ? 'Lay up short of the hazard.' : ''};
+    const risk = shotRisk({from, target, travel, club, hazards, remainingYards, projectAlongShot});
+    if (!risk.risky) return {club, target, reason: risk.clearsHazard
+      ? 'Estimated carry clears the mapped hazard by at least 5 yd.'
+      : travel < remainingYards && hazards.some(h => shotCrossesPolygon(from, pin, h.poly))
+        ? 'Lay up short of the hazard.' : ''};
   }
 
   const club = ascending[0];
