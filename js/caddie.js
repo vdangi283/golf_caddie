@@ -95,10 +95,10 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
         ? 'Lay up short of the hazard.' : ''};
   }
 
-  const club = ascending[0];
+  // No modeled direct shot is safe; do not display a misleading club or target.
   return {
-    club,
-    target: projectAlongShot(Math.min(club.total, remainingYards) / remainingYards),
+    club: null,
+    target: from,
     reason: 'Hazard crosses the direct line. Consider a safer aim point.'
   };
 }
