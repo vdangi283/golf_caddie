@@ -77,8 +77,8 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
   const descending = [...validClubs].sort((a,b) => b.total - a.total);
 
   // If the green is reachable, prefer the shortest club whose carry covers it.
-  const greenClub = ascending.find(c => c.carry >= remainingYards - 1);
-  if (greenClub) {
+  for (const greenClub of ascending) {
+    if (greenClub.carry < remainingYards - 1) continue;
     const risk = shotRisk({from, target: pin, travel: remainingYards, club: greenClub, hazards, remainingYards, projectAlongShot});
     if (!risk.risky) return {club: greenClub, target: pin, reason: risk.clearsHazard
       ? 'Estimated carry clears the mapped hazard by at least 5 yd.' : ''};
