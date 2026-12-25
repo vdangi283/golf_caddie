@@ -51,3 +51,13 @@ test('green approach can carry a hazard', () => {
 test('hazard at target forces shorter approach', () => {
   assert.equal(recommend(149, 155, 150).club.name, 'Iron');
 });
+test('chooses next shortest safe approach club rather than driver', () => {
+  const result = recommendClub({
+    remainingYards: 150,
+    clubs: [{name:'Short iron',carry:149,total:150},{name:'Mid iron',carry:155,total:165},{name:'Driver',carry:210,total:230}],
+    from:{x:0,y:0},pin:{x:150,y:0},
+    hazards:[{name:'water',poly:[[140,-10],[144.5,-10],[144.5,10],[140,10]]}],
+    projectAlongShot:f=>({x:150*f,y:0})
+  });
+  assert.equal(result.club.name,'Mid iron');
+});
