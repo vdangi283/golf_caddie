@@ -22,7 +22,7 @@ function onSegment(a, b, c) {
 function segmentsIntersect(p1, q1, p2, q2) {
   const o1 = orientation(p1, q1, p2), o2 = orientation(p1, q1, q2);
   const o3 = orientation(p2, q2, p1), o4 = orientation(p2, q2, q1);
-  if (o1 !== o2 && o3 !== o4) return true;
+  if (o1 * o2 < 0 && o3 * o4 < 0) return true;
   if (o1 === 0 && onSegment(p1, p2, q1)) return true;
   if (o2 === 0 && onSegment(p1, q2, q1)) return true;
   if (o3 === 0 && onSegment(p2, p1, q2)) return true;
@@ -31,6 +31,7 @@ function segmentsIntersect(p1, q1, p2, q2) {
 }
 
 export function shotCrossesPolygon(from, to, polygon) {
+  if (polygon.length < 3) return false;
   if (pointInPolygon(from, polygon) || pointInPolygon(to, polygon)) return true;
   for (let i = 0; i < polygon.length; i++) {
     const a = {x: polygon[i][0], y: polygon[i][1]};
@@ -49,7 +50,7 @@ function shotRisk({from, target, travel, club, hazards, remainingYards, projectA
   for (const hazard of hazards) {
     if (!shotCrossesPolygon(from, target, hazard.poly)) continue;
     // A starting point in a hazard needs a recovery shot, not a normal carry estimate.
-    if (pointInPolygon(from, hazard.poly) || shotCrossesPolygon(landing, target, hazard.poly)) {
+    if (shotCrossesPolygon(from, from, hazard.poly) || shotCrossesPolygon(landing, target, hazard.poly)) {
       return {risky: true, clearsHazard: false};
     }
     clearsHazard = true;
