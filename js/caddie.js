@@ -85,6 +85,15 @@ export function recommendClub({remainingYards, clubs, from, pin, hazards, projec
       ? 'Estimated carry clears the mapped hazard by at least 5 yd.' : ''};
   }
 
+  // If carry alone cannot reach the pin, prefer the shortest safe club
+  // whose total distance can reach it before considering shorter layups.
+  for (const club of ascending) {
+    if (club.total < remainingYards) continue;
+    const risk = shotRisk({from, target: pin, travel: remainingYards, club, hazards, remainingYards, projectAlongShot});
+    if (!risk.risky) return {club, target: pin, reason: risk.clearsHazard
+      ? 'Estimated carry clears the mapped hazard by at least 5 yd.' : 'Estimated rollout reaches the target.'};
+  }
+
   // Otherwise evaluate the flight and rollout separately for each club.
   for (const club of descending) {
     const travel = Math.min(club.total, remainingYards);
