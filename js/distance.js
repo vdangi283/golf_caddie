@@ -1,6 +1,7 @@
 export const METERS_TO_YARDS = 1.0936133;
 
 export function distanceYards(a, b) {
+  if (![a, b].every(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180)) return NaN;
   const R = 6371000;
   const toRad = value => value * Math.PI / 180;
   const lat1 = toRad(a.lat);
