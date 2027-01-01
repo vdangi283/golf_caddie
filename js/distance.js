@@ -14,10 +14,9 @@ export function distanceYards(a, b) {
 }
 
 export function interpolateGeo(a, b, fraction) {
-  return {
-    lat: a.lat + (b.lat - a.lat) * fraction,
-    lng: a.lng + (b.lng - a.lng) * fraction
-  };
+  const delta = ((b.lng - a.lng + 540) % 360) - 180;
+  const lng = a.lng + delta * fraction;
+  return {lat: a.lat + (b.lat - a.lat) * fraction, lng: lng > 180 || lng < -180 ? ((lng + 180) % 360 + 360) % 360 - 180 : lng};
 }
 
 export function elevationPlayingAdjustmentYards(deltaMeters) {
